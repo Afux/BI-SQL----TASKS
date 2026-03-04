@@ -1,0 +1,765 @@
+SQL> set serveroutput on
+SQL> set echo on
+SQL> 
+SQL> -- vytvoreni databaze
+SQL> @./create_script.sql
+SQL> DROP TABLE REZERVACE;
+
+Table REZERVACE dropped.
+
+SQL> DROP TABLE VSTUPENKY;
+
+Table VSTUPENKY dropped.
+
+SQL> DROP TABLE PROMITANI;
+
+Table PROMITANI dropped.
+
+SQL> DROP TABLE SAL;
+
+Table SAL dropped.
+
+SQL> DROP TABLE OSOBA;
+
+Table OSOBA dropped.
+
+SQL> DROP TABLE TARIFY;
+
+Table TARIFY dropped.
+
+SQL> 
+SQL> 
+SQL> CREATE TABLE TARIFY(
+  2      ID INTEGER,
+  3      NAZEV VARCHAR(64),
+  4      SLEVA INTEGER CHECK ( SLEVA >=0 AND SLEVA<=100),
+  5      PRIMARY KEY (ID)
+  6  );
+
+Table TARIFY created.
+
+SQL> 
+SQL> CREATE TABLE SAL(
+  2      ID INTEGER,
+  3      CISLO_SALU INTEGER UNIQUE,
+  4      KAPACITA INTEGER NOT NULL CHECK ( KAPACITA >=30 ),
+  5      TYP_PLATNA VARCHAR(64) DEFAULT 'UNKNOWN',
+  6      PRIMARY KEY (ID)
+  7  );
+
+Table SAL created.
+
+SQL> 
+SQL> CREATE TABLE PROMITANI (
+  2      ID                INTEGER NOT NULL,
+  3      datum_promitani   DATE NOT NULL,
+  4      ID_SALU           INTEGER NOT NULL,
+  5      PRIMARY KEY(ID),
+  6      FOREIGN KEY (ID_SALU) REFERENCES SAL(ID)
+  7      
+  8  
+  9  );
+
+Table PROMITANI created.
+
+SQL> 
+SQL> 
+SQL> CREATE TABLE Rezervace (
+  2      id_rezervace  INTEGER NOT NULL,
+  3      id_osoby      INTEGER NOT NULL,
+  4      id_promitani  INTEGER NOT NULL,
+  5      pocetOsob     INTEGER NOT NULL,
+  6      jeZaplacena   INTEGER NOT NULL,
+  7      PRIMARY KEY (id_rezervace)
+  8  );
+
+Table REZERVACE created.
+
+SQL> 
+SQL> 
+SQL> CREATE TABLE Osoba (
+  2      id         INTEGER NOT NULL,
+  3      jmeno      VARCHAR(64) NOT NULL,
+  4      prijmeni   VARCHAR(64) NOT NULL
+  5  );
+
+Table OSOBA created.
+
+SQL> 
+SQL> ALTER TABLE Osoba ADD CONSTRAINT Osoba_pk PRIMARY KEY ( id );
+
+Table OSOBA altered.
+
+SQL> 
+SQL> ALTER TABLE Rezervace
+  2      ADD CONSTRAINT related_osoba FOREIGN KEY ( id_osoby )
+  3          REFERENCES Osoba ( id );
+
+Table REZERVACE altered.
+
+SQL> 
+SQL> ALTER TABLE Rezervace
+  2      ADD CONSTRAINT related_promitani FOREIGN KEY ( id_promitani )
+  3          REFERENCES Promitani ( id );
+
+Table REZERVACE altered.
+
+SQL> 
+SQL> 
+SQL> CREATE TABLE VSTUPENKY(
+  2      ID INTEGER,
+  3      ID_TARIFU INTEGER,
+  4      CENA INTEGER,
+  5      CISLO_SEDADLA INTEGER NOT NULL,
+  6      CISLO_RADY INTEGER NOT NULL,
+  7      DATUM_PRODEJE DATE,
+  8      ID_PROMITANI INTEGER,
+  9      PRIMARY KEY(ID),
+ 10      FOREIGN KEY (ID_PROMITANI) REFERENCES PROMITANI (ID),
+ 11      FOREIGN KEY (ID_TARIFU) REFERENCES TARIFY (ID)
+ 12  );
+
+Table VSTUPENKY created.
+
+SQL> @./filling_promitani.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_promitani(rowCnt INTEGER) AUTHID CURRENT_USER AS
+  2      currID INTEGER;
+  3      rowRecord PROMITANI%ROWTYPE;
+  4      rowInserted INTEGER;
+  5      V_POM INTEGER;
+  6  
+  7      TYPE T_NUMBERS IS TABLE OF INTEGER;
+  8      m_salyIDs T_NUMBERS;
+  9  
+ 10  
+ 11  BEGIN
+ 12  
+ 13      SELECT ID BULK COLLECT INTO m_salyIDs FROM SAL;
+ 14  
+ 15      SELECT COUNT(*) INTO V_POM FROM PROMITANI;
+ 16          IF V_POM = 0 THEN
+ 17              currID := 1;
+ 18          ELSE
+ 19           SELECT MAX(id) INTO currID FROM PROMITANI;
+ 20           currID := currID + 1;
+ 21          END IF;
+ 22  
+ 23      DBMS_OUTPUT.PUT_LINE('Vkladani do tabulky "PROMITANI" zacina od id #' || currID);
+ 24  
+ 25  
+ 26  
+ 27      rowInserted := 0;
+ 28      FOR ind IN 1..rowCnt LOOP
+ 29          rowRecord.id := currID;
+ 30          currID := currID + 1;
+ 31          rowRecord.datum_promitani := TRUNC (SYSDATE, 'MM');
+ 32          rowRecord.datum_promitani :=  rowRecord.datum_promitani + FLOOR(DBMS_RANDOM.value(1,1000));
+ 33          rowRecord.ID_SALU :=  ROUND(DBMS_RANDOM.value(1,m_salyIDs.COUNT));
+ 34          INSERT INTO PROMITANI VALUES rowRecord;
+ 35          rowInserted := rowInserted + sql%Rowcount;
+ 36          COMMIT;
+ 37  
+ 38      END LOOP;
+ 39  
+ 40      DBMS_OUTPUT.PUT_LINE('Do tabulky "PROMITANI" vlozeno ' || rowInserted || ' radek');
+ 41  
+ 42  END fill_promitani;
+ 43  /
+
+Procedure FILL_PROMITANI compiled
+
+SQL> @./filling_osoby.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_osoby(rowCnt INTEGER) AUTHID CURRENT_USER AS
+  2      
+  3      currID INTEGER;
+  4      rowRecord OSOBA%ROWTYPE;
+  5      rowInserted INTEGER;
+  6      V_POM INTEGER;
+  7      TYPE T_NAME IS VARRAY(20) OF VARCHAR2(64);
+  8      surNames T_NAME := T_NAME(
+  9          'Groombridge',
+ 10          'Mizzen',
+ 11          'Girogetti',
+ 12          'Massie',
+ 13          'Burniston',
+ 14          'Baughn',
+ 15          'Southers',
+ 16          'Mogie',
+ 17          'Callaghan',
+ 18          'York',
+ 19          'Feeley',
+ 20          'Gainseford',
+ 21          'Etuck',
+ 22          'Lepick',
+ 23          'Guilayn',
+ 24          'Ezzle',
+ 25          'De Carolis',
+ 26          'Orta',
+ 27          'Peery',
+ 28          'Ragbourn'
+ 29      );
+ 30      names T_NAME := T_NAME(
+ 31          'Leandra',
+ 32          'Wyatt',
+ 33          'Ancell',
+ 34          'Cozmo',
+ 35          'Justinian',
+ 36          'Dinnie',
+ 37          'Elianore',
+ 38          'Rivkah',
+ 39          'Goldi',
+ 40          'Wynn',
+ 41          'Morris',
+ 42          'Ezequiel',
+ 43          'Alvie',
+ 44          'Trenna',
+ 45          'Marleen',
+ 46          'Wakefield',
+ 47          'Isabella',
+ 48          'Manfred',
+ 49          'Travis',
+ 50          'Darci'
+ 51      );
+ 52  
+ 53  BEGIN
+ 54      SELECT COUNT(*) INTO V_POM FROM OSOBA;
+ 55          IF V_POM = 0 THEN
+ 56              currID := 1;
+ 57          ELSE
+ 58           SELECT MAX(id) INTO currID FROM OSOBA;
+ 59           currID := currID + 1;
+ 60          END IF;
+ 61  
+ 62      DBMS_OUTPUT.PUT_LINE('Vkladani do tabulky "OSOBA" zacina od id #' || currID);
+ 63  
+ 64      rowInserted := 0;
+ 65  
+ 66      FOR ind IN 1..rowCnt LOOP
+ 67          rowRecord.id := currID;
+ 68          currID := currID + 1;
+ 69          rowRecord.jmeno :=  names(FLOOR(DBMS_RANDOM.value(1,20)));
+ 70          rowRecord.prijmeni := surNames(FLOOR(DBMS_RANDOM.value(1,20)));
+ 71          INSERT INTO OSOBA VALUES rowRecord;
+ 72          rowInserted := rowInserted + sql%Rowcount;
+ 73          COMMIT;
+ 74      END LOOP;
+ 75  
+ 76      DBMS_OUTPUT.PUT_LINE('Do tabulky "OSOBA" vlozeno ' || rowInserted || ' radek');
+ 77  
+ 78  END fill_osoby;
+ 79  /
+
+Procedure FILL_OSOBY compiled
+
+SQL> @./filling_rezervace.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_rezervace(rowCnt INTEGER) AUTHID CURRENT_USER AS
+  2      currID INTEGER;
+  3  
+  4      osobaID INTEGER;
+  5      promitanimID INTEGER;
+  6      jeZaplacena INTEGER;
+  7      pocetOsob INTEGER;
+  8      currInserted INTEGER;
+  9  
+ 10      TYPE T_NUMBERS IS TABLE OF INTEGER;
+ 11      osoby T_NUMBERS;
+ 12      promitanim T_NUMBERS;
+ 13  
+ 14      relCountRemain INTEGER;
+ 15      rowInserted INTEGER;
+ 16      coll INTEGER;
+ 17      V_POM INTEGER;
+ 18  
+ 19  BEGIN
+ 20  
+ 21  
+ 22      rowInserted := 0;
+ 23      currInserted := 0;
+ 24      SELECT id BULK COLLECT INTO osoby FROM OSOBA;
+ 25      SELECT id BULK COLLECT INTO promitanim FROM PROMITANI;
+ 26  
+ 27  
+ 28      SELECT COUNT(*) INTO V_POM FROM REZERVACE;
+ 29          IF V_POM = 0 THEN
+ 30              currID := 1;
+ 31          ELSE
+ 32           SELECT MAX(ID_REZERVACE) INTO currID FROM REZERVACE;
+ 33           currID := currID + 1;
+ 34          END IF;
+ 35  
+ 36      LOOP
+ 37  
+ 38          osobaID := osoby(FLOOR(DBMS_RANDOM.value(1, osoby.COUNT)));
+ 39          promitanimID := promitanim(FLOOR(DBMS_RANDOM.value(1, promitanim.COUNT)));
+ 40          jeZaplacena := ROUND(DBMS_RANDOM.value(0, 1));
+ 41          pocetOsob := FLOOR(DBMS_RANDOM.value(1, 10));
+ 42  
+ 43          SELECT COUNT(*) INTO coll FROM REZERVACE
+ 44          WHERE ID_OSOBY = osobaID AND ID_PROMITANI = promitanimID;
+ 45  
+ 46          IF (coll = 0) THEN
+ 47              INSERT INTO REZERVACE VALUES (currID,osobaID, promitanimID, pocetOsob,jeZaplacena);
+ 48              currID := currID+1;
+ 49              rowInserted := rowInserted + sql%Rowcount;
+ 50              COMMIT;
+ 51              currInserted:=currInserted+1;
+ 52          END IF;
+ 53          EXIT WHEN currInserted = rowCnt ;
+ 54  
+ 55      END LOOP;
+ 56  
+ 57  
+ 58      DBMS_OUTPUT.PUT_LINE('Do tabulky "REZERVACE" vlozeno ' || rowInserted || ' radek');
+ 59  
+ 60  END fill_rezervace;
+ 61  /
+
+Procedure FILL_REZERVACE compiled
+
+SQL> @./filling_tarify.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_tarify AUTHID CURRENT_USER AS
+  2      currID INTEGER;
+  3      V_POM INTEGER;
+  4  
+  5  BEGIN
+  6      SELECT COUNT(*) INTO V_POM FROM TARIFY;
+  7          IF V_POM = 0 THEN
+  8              currID := 1;
+  9          ELSE
+ 10           SELECT MAX(ID) INTO currID FROM TARIFY;
+ 11           currID := currID + 1;
+ 12          END IF;
+ 13  
+ 14      INSERT INTO TARIFY VALUES (currID,'STUDENT',30);
+ 15      currID := currID + 1;
+ 16      INSERT INTO TARIFY VALUES (currID,'DITE',50);
+ 17      currID := currID + 1;
+ 18      INSERT INTO TARIFY VALUES (currID,'DOSPELY',0);
+ 19      currID := currID + 1;
+ 20      INSERT INTO TARIFY VALUES (currID,'ZTP/P',30);
+ 21      currID := currID + 1;
+ 22      INSERT INTO TARIFY VALUES (currID,'SENIOR',60);
+ 23  
+ 24  END fill_tarify;
+ 25  /
+
+Procedure FILL_TARIFY compiled
+
+SQL> @./filling_vstupenky.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_vstupenky_with_valid_data(rowCnt INTEGER) AUTHID CURRENT_USER AS
+  2  
+  3      m_currID INTEGER;    
+  4      m_cena INTEGER;
+  5      m_cisloSedadla INTEGER;
+  6      m_cisloRady INTEGER;
+  7      m_datumProdeje DATE;
+  8      m_promitaniID INTEGER;
+  9      m_sleva INTEGER;
+ 10      m_tarifID INTEGER;
+ 11  
+ 12      TYPE T_NUMBERS IS TABLE OF INTEGER;
+ 13      m_promitani_IDs T_NUMBERS;
+ 14      m_tarif_IDs T_NUMBERS;
+ 15  
+ 16      coll INTEGER;
+ 17      tmpVAR INTEGER;
+ 18      currInserted INTEGER;
+ 19  
+ 20  
+ 21      TMPS INTEGER;
+ 22  
+ 23  BEGIN
+ 24  
+ 25  
+ 26  
+ 27      currInserted := 0;
+ 28  
+ 29      SELECT ID BULK COLLECT INTO m_promitani_IDs FROM PROMITANI;
+ 30      SELECT ID BULK COLLECT INTO m_tarif_IDs FROM TARIFY;
+ 31  
+ 32  
+ 33      SELECT COUNT(*) INTO tmpVAR FROM VSTUPENKY;
+ 34          IF tmpVAR = 0 THEN
+ 35              m_currID := 1;
+ 36          ELSE
+ 37           SELECT MAX(ID) INTO m_currID FROM VSTUPENKY;
+ 38           m_currID := m_currID + 1;
+ 39          END IF;
+ 40  
+ 41      LOOP
+ 42  
+ 43          m_promitaniID := m_promitani_IDs(FLOOR(DBMS_RANDOM.value(1, m_promitani_IDs.COUNT)));
+ 44          m_tarifID := m_tarif_IDs(FLOOR(DBMS_RANDOM.value(1, m_tarif_IDs.COUNT)));
+ 45          SELECT SLEVA INTO m_sleva FROM TARIFY WHERE ID = m_tarifID;
+ 46          m_cena := 400*(m_sleva/100);
+ 47          m_cisloSedadla := FLOOR(DBMS_RANDOM.value(1,30));
+ 48          m_cisloRady :=FLOOR(DBMS_RANDOM.value(1,10));
+ 49          m_datumProdeje := TRUNC (SYSDATE, 'MM')+ FLOOR(DBMS_RANDOM.value(1,1000));
+ 50              INSERT INTO VSTUPENKY VALUES (m_currID,m_tarifID, m_cena, m_cisloSedadla,m_cisloRady,m_datumProdeje,m_promitaniID);
+ 51              m_currID := m_currID+1;
+ 52              currInserted:=currInserted+1;
+ 53          EXIT WHEN currInserted = rowCnt ;
+ 54  
+ 55      END LOOP;
+ 56  
+ 57      SELECT COUNT(*) INTO TMPS FROM VSTUPENKY ;
+ 58  
+ 59  
+ 60      DBMS_OUTPUT.PUT_LINE('Do tabulky "VSTUPENKY" vlozeno ' || TMPS || ' radek');
+ 61  
+ 62  END fill_vstupenky_with_valid_data;
+ 63  /
+
+Procedure FILL_VSTUPENKY_WITH_VALID_DATA compiled
+
+SQL> @./filling_saly.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_saly(rowCnt INTEGER) AUTHID CURRENT_USER AS
+  2      
+  3      m_currID INTEGER;
+  4      m_rowRecord SAL%ROWTYPE;
+  5      rowInserted INTEGER;
+  6      V_POM INTEGER;
+  7      TYPE T_NAME IS VARRAY(5) OF VARCHAR2(64);
+  8      m_screenTypes T_NAME := T_NAME(
+  9          'STANDART',
+ 10          'IMAX',
+ 11          '4DX',
+ 12          '70mm',
+ 13          '3D'
+ 14      );
+ 15  
+ 16  
+ 17  BEGIN
+ 18      SELECT COUNT(*) INTO V_POM FROM SAL;
+ 19          IF V_POM = 0 THEN
+ 20              m_currID := 1;
+ 21          ELSE
+ 22           SELECT MAX(id) INTO m_currID FROM SAL;
+ 23           m_currID := m_currID + 1;
+ 24          END IF;
+ 25  
+ 26      DBMS_OUTPUT.PUT_LINE('Vkladani do tabulky "SALY" zacina od id #' || m_currID);
+ 27  
+ 28      rowInserted := 0;
+ 29  
+ 30      FOR ind IN 1..rowCnt LOOP
+ 31          m_rowRecord.ID := m_currID;
+ 32          m_rowRecord.CISLO_SALU := m_currID;
+ 33          m_currID := m_currID + 1;
+ 34          m_rowRecord.KAPACITA := FLOOR(DBMS_RANDOM.value(30,400));
+ 35          m_rowRecord.TYP_PLATNA := m_screenTypes(FLOOR(DBMS_RANDOM.value(1,5)));
+ 36          INSERT INTO SAL VALUES m_rowRecord;
+ 37          rowInserted := rowInserted + sql%Rowcount;
+ 38          COMMIT;
+ 39      END LOOP;
+ 40  
+ 41      DBMS_OUTPUT.PUT_LINE('Do tabulky "SAL" vlozeno ' || rowInserted || ' radek');
+ 42  
+ 43  END fill_saly;
+ 44  /
+
+Procedure FILL_SALY compiled
+
+SQL> @./vstupenky_spec.sql;
+SQL> CREATE OR REPLACE PROCEDURE fill_vstupenky_with_promitaniID(promitaniID INTEGER) AUTHID CURRENT_USER AS
+  2  
+  3      m_currID INTEGER;    
+  4      m_cena INTEGER;
+  5      m_cisloSedadla INTEGER;
+  6      m_cisloRady INTEGER;
+  7      m_datumProdeje DATE;
+  8      m_promitaniID INTEGER;
+  9      m_sleva INTEGER;
+ 10      m_tarifID INTEGER;
+ 11  
+ 12      TYPE T_NUMBERS IS TABLE OF INTEGER;
+ 13      m_promitani_IDs T_NUMBERS;
+ 14      m_tarif_IDs T_NUMBERS;
+ 15  
+ 16      coll INTEGER;
+ 17      tmpVAR INTEGER;
+ 18      currInserted INTEGER;
+ 19      rowCnt INTEGER;
+ 20      m_salID INTEGER;
+ 21      m_salCapacity INTEGER;
+ 22      m_soldTicketsWithPromitaniID INTEGER;
+ 23  
+ 24  
+ 25      vstupenky_cnt INTEGER;
+ 26      TMPS INTEGER;
+ 27  
+ 28  BEGIN
+ 29  
+ 30  
+ 31     -- POCET ZAZNAMU = KAPACITA SÁLU, VE KTERÉM SE KONÁ PROMÍTANÍ S ID:N - POCET PRODANYCH VBSTUPENEK NA PROMITANI S ID:N 
+ 32      SELECT ID_SALU INTO m_salID FROM PROMITANI WHERE ID = promitaniID;
+ 33      SELECT KAPACITA INTO m_salCapacity FROM SAL WHERE ID = m_salID;
+ 34      SELECT COUNT(*) INTO m_soldTicketsWithPromitaniID FROM VSTUPENKY WHERE ID_PROMITANI = promitaniID;
+ 35      rowCnt:= m_salCapacity - m_soldTicketsWithPromitaniID;
+ 36  
+ 37  
+ 38  
+ 39  
+ 40      currInserted := 0;
+ 41  
+ 42      SELECT ID BULK COLLECT INTO m_promitani_IDs FROM PROMITANI;
+ 43      SELECT ID BULK COLLECT INTO m_tarif_IDs FROM TARIFY;
+ 44  
+ 45  
+ 46      SELECT COUNT(*) INTO tmpVAR FROM VSTUPENKY;
+ 47          IF tmpVAR = 0 THEN
+ 48              m_currID := 1;
+ 49          ELSE
+ 50           SELECT MAX(ID) INTO m_currID FROM VSTUPENKY;
+ 51           m_currID := m_currID + 1;
+ 52          END IF;
+ 53  
+ 54      LOOP
+ 55  
+ 56  
+ 57          m_promitaniID := m_promitani_IDs(FLOOR(DBMS_RANDOM.value(1, m_promitani_IDs.COUNT)));
+ 58          m_tarifID := m_tarif_IDs(FLOOR(DBMS_RANDOM.value(1, m_tarif_IDs.COUNT)));
+ 59          SELECT SLEVA INTO m_sleva FROM TARIFY WHERE ID = m_tarifID;
+ 60          m_cena := 400*(m_sleva/100);
+ 61          m_cisloSedadla := FLOOR(DBMS_RANDOM.value(1,30));
+ 62          m_cisloRady :=FLOOR(DBMS_RANDOM.value(1,10));
+ 63          m_datumProdeje := TRUNC (SYSDATE, 'MM')+ FLOOR(DBMS_RANDOM.value(1,1000));
+ 64  
+ 65          SELECT COUNT(*) INTO coll FROM VSTUPENKY WHERE  ID_PROMITANI = m_promitaniID;
+ 66          INSERT INTO VSTUPENKY VALUES (m_currID,m_tarifID, m_cena, m_cisloSedadla,m_cisloRady,m_datumProdeje,promitaniID);
+ 67          m_currID := m_currID+1;
+ 68          currInserted:=currInserted+1;
+ 69          EXIT WHEN currInserted = rowCnt ;
+ 70  
+ 71      END LOOP;
+ 72  
+ 73      SELECT COUNT(*) INTO TMPS FROM VSTUPENKY ;
+ 74      SELECT COUNT(*) INTO vstupenky_cnt FROM VSTUPENKY WHERE ID_PROMITANI = promitaniID;
+ 75  
+ 76      DBMS_OUTPUT.PUT_LINE('Do tabulky "VSTUPENKY" vlozeno ' || TMPS || ' radek' || ', do sálu č: ' || m_salID || ' s kapacitou ' || m_salCapacity || ' je prodáno ' || vstupenky_cnt);
+ 77  
+ 78  END fill_vstupenky_with_promitaniID;
+ 79  /
+
+Procedure FILL_VSTUPENKY_WITH_PROMITANIID compiled
+
+SQL> @./IO1.sql;
+SQL> /*
+SQL>IO_1: POČET PRODANÝCH VSTUPENEK NA PROMITANI NESMÍ BÝT VĚTŠÍ NĚŽ JE KAPACITA SALU
+SQL>*/
+SQL> 
+SQL> create or replace TRIGGER check_capacity
+  2  BEFORE INSERT OR UPDATE ON VSTUPENKY
+  3  FOR EACH ROW
+  4  DECLARE
+  5      m_salCapacity INTEGER;
+  6      m_pocetProdanychVstupenekDoSalu INTEGER;
+  7      m_salID INTEGER;
+  8  BEGIN
+  9   SELECT ID_SALU INTO m_salID FROM PROMITANI WHERE ID = :NEW.ID_PROMITANI;
+ 10   SELECT KAPACITA INTO m_salCapacity FROM SAL WHERE ID = m_salID;
+ 11   SELECT COUNT(*) INTO m_pocetProdanychVstupenekDoSalu FROM VSTUPENKY WHERE ID_PROMITANI = :NEW.ID_PROMITANI;
+ 12   IF (
+ 13     m_pocetProdanychVstupenekDoSalu >= m_salCapacity
+ 14   )
+ 15   THEN
+ 16     RAISE_APPLICATION_ERROR(-20504,'POČET PRODANÝCH VSTUPENEK NA PROMITANI NESMÍ BÝT VĚTŠÍ NĚŽ JE KAPACITA SALU');
+ 17  END IF;
+ 18  
+ 19  END check_capacity;
+ 20  /
+
+Trigger CHECK_CAPACITY compiled
+
+SQL> @./pckgIO2.sql;
+SQL> /*
+SQL>IO_2: NESMÍ EXISTOVAT DVĚ PROMÍTANÍ VE STEJNÝ DATUM, VE STEJNÉM SÁLE (Předpokládejme, že se v sále promítá celý den)
+SQL>*/
+SQL> 
+SQL> CREATE OR REPLACE PACKAGE IO2 AUTHID CURRENT_USER AS
+  2  
+  3     m_datumPromitani   DATE;
+  4     m_salID            INTEGER;
+  5     m_cnt              INTEGER;
+  6     m_promitaniID      INTEGER;
+  7  
+  8     PROCEDURE Insert_rec(DATUM_PROMITANI DATE, ID_SALU INTEGER);
+  9     PROCEDURE Update_rec(ID INTEGER,DATUM_PROMITANI DATE, ID_SALU INTEGER);
+ 10     PROCEDURE Delete_rec(ID INTEGER);
+ 11     PROCEDURE fill_promitani_with_valid_data(AMOUNT INTEGER);
+ 12     FUNCTION isValid(datumPromitani DATE) RETURN BOOLEAN;
+ 13  
+ 14  END IO2;
+ 15  /
+
+Package IO2 compiled
+
+SQL> 
+SQL> CREATE OR REPLACE PACKAGE BODY IO2 AS
+  2  
+  3     
+  4     PROCEDURE Insert_rec(DATUM_PROMITANI DATE, ID_SALU INTEGER) IS
+  5     BEGIN
+  6        SELECT COUNT(*) INTO m_promitaniID FROM PROMITANI;
+  7        m_promitaniID := m_promitaniID+1;
+  8  
+  9        m_salID := ID_SALU;
+ 10        IF isValid(DATUM_PROMITANI) = TRUE THEN
+ 11        INSERT INTO PROMITANI VALUES(m_promitaniID, DATUM_PROMITANI, ID_SALU);
+ 12        ELSE
+ 13        DBMS_OUTPUT.PUT_LINE('ERROR-IO2:NESMÍ EXISTOVAT DVĚ PROMÍTANÍ VE STEJNÝ DATUM, VE STEJNÉM SÁLE');
+ 14        END IF;
+ 15     END Insert_rec;
+ 16  
+ 17     PROCEDURE fill_promitani_with_valid_data(AMOUNT INTEGER) IS
+ 18      currID INTEGER;
+ 19      rowRecord PROMITANI%ROWTYPE;
+ 20      rowInserted INTEGER;
+ 21      V_POM INTEGER;
+ 22  
+ 23      TYPE T_NUMBERS IS TABLE OF INTEGER;
+ 24      m_salyIDs T_NUMBERS;
+ 25  
+ 26     BEGIN
+ 27     SELECT ID BULK COLLECT INTO m_salyIDs FROM SAL;
+ 28  
+ 29      SELECT COUNT(*) INTO V_POM FROM PROMITANI;
+ 30          IF V_POM = 0 THEN
+ 31              currID := 1;
+ 32          ELSE
+ 33           SELECT MAX(id) INTO currID FROM PROMITANI;
+ 34           currID := currID + 1;
+ 35          END IF;
+ 36  
+ 37      DBMS_OUTPUT.PUT_LINE('Vkladani do tabulky "PROMITANI" zacina od id #' || currID);
+ 38  
+ 39  
+ 40  
+ 41      rowInserted := 0;
+ 42      FOR ind IN 1..AMOUNT LOOP
+ 43          rowRecord.id := currID;
+ 44          currID := currID + 1;
+ 45          rowRecord.datum_promitani := TRUNC (SYSDATE, 'MM');
+ 46          rowRecord.datum_promitani :=  rowRecord.datum_promitani + FLOOR(DBMS_RANDOM.value(1,1000));
+ 47          WHILE isValid(rowRecord.datum_promitani) = FALSE
+ 48           LOOP
+ 49              rowRecord.datum_promitani := TRUNC (SYSDATE, 'MM');
+ 50              rowRecord.datum_promitani :=  rowRecord.datum_promitani + FLOOR(DBMS_RANDOM.value(1,1000));
+ 51          END LOOP;
+ 52  
+ 53          rowRecord.ID_SALU :=  ROUND(DBMS_RANDOM.value(1,m_salyIDs.COUNT));
+ 54  
+ 55          INSERT INTO PROMITANI VALUES rowRecord;
+ 56          rowInserted := rowInserted + sql%Rowcount;
+ 57          COMMIT;
+ 58  
+ 59      END LOOP;
+ 60  
+ 61      DBMS_OUTPUT.PUT_LINE('Do tabulky "PROMITANI" vlozeno ' || rowInserted || ' radek');
+ 62     END fill_promitani_with_valid_data;
+ 63  
+ 64     PROCEDURE Delete_rec(ID INTEGER) IS
+ 65     BEGIN
+ 66        DELETE FROM PROMITANI WHERE ID = ID;
+ 67     END Delete_rec;
+ 68  
+ 69     PROCEDURE Update_rec(ID INTEGER,DATUM_PROMITANI DATE, ID_SALU INTEGER) IS
+ 70     BEGIN
+ 71        m_salID := ID_SALU;
+ 72        IF isValid(DATUM_PROMITANI) = TRUE THEN
+ 73        UPDATE PROMITANI SET DATUM_PROMITANI= DATUM_PROMITANI, ID_SALU=ID_SALU WHERE ID= ID;
+ 74        ELSE
+ 75        DBMS_OUTPUT.PUT_LINE('ERROR-IO2:NESMÍ EXISTOVAT DVĚ PROMÍTANÍ VE STEJNÝ DATUM, VE STEJNÉM SÁLE');
+ 76        END IF;
+ 77     END Update_rec;
+ 78  
+ 79     FUNCTION isValid(datumPromitani DATE) RETURN BOOLEAN IS
+ 80     BEGIN
+ 81  
+ 82        SELECT COUNT(*) INTO m_cnt FROM PROMITANI WHERE DATUM_PROMITANI = datumPromitani AND ID_SALU = m_salID;
+ 83        IF m_cnt >= 1 THEN
+ 84          RETURN FALSE;
+ 85        ELSE
+ 86          RETURN TRUE;
+ 87        END IF;
+ 88     END isValid;
+ 89  
+ 90  END IO2;
+ 91  /
+
+Package Body IO2 compiled
+
+SQL> 
+SQL> 
+SQL> /*
+SQL>IO_1: POČET PRODANÝCH VSTUPENEK NA PROMITANI NESMÍ BÝT VĚTŠÍ NĚŽ JE KAPACITA SALU
+SQL>IO_2: NESMÍ EXISTOVAT DVĚ PROMÍTANÍ VE STEJNÝ DATUM, VE STEJNÉM SÁLE (Předpokládejme, že se v sále promítá celý den)
+SQL>*/
+SQL> 
+SQL> DECLARE
+  2  CURR_VSTUPENKA_ID INTEGER;
+  3  POM INTEGER;
+  4  CURR_DATE DATE := CURRENT_DATE();
+  5  begin
+  6  
+  7      -- Plnení pomocné DB
+  8      fill_tarify();
+  9      fill_saly(20);
+ 10      fill_osoby(20);
+ 11  
+ 12       -- Pozitivní scénář pro IO2, vkládání promítaní s unikatní dvojicí (datum, číslo sálu)
+ 13      IO2.fill_promitani_with_valid_data(50);
+ 14  
+ 15      -- Negativní scénář pro IO2 pomocí package - přidání dvou "stejných" záznamů
+ 16      IO2.Insert_rec(CURRENT_DATE(),2);
+ 17      IO2.Insert_rec(CURRENT_DATE(),2);
+ 18      -- Záznam se nepřidal, počet promítaní v sále č. dvě s dnešním datumem je stále 1
+ 19      SELECT COUNT(*) INTO POM FROM PROMITANI  WHERE DATUM_PROMITANI = CURR_DATE AND ID_SALU = 2;
+ 20      DBMS_OUTPUT.PUT_LINE( POM );
+ 21  
+ 22      -- Plnení pomocné DB
+ 23      fill_rezervace(10);
+ 24  
+ 25      -- Pozitivní scénář pro IO1 - Přida se 15 validních vstupenek, minimální kapacita sálu je 30
+ 26      fill_vstupenky_with_valid_data(15);
+ 27  
+ 28  
+ 29     -- Negativnní scénář pro IO1 - Naplní se maximalní kapacita na promitani s ID = 9
+ 30      fill_vstupenky_with_promitaniID(9);
+ 31  
+ 32      -- Vložení další vstupenky na promitaní s ID = 9 spustí trigger
+ 33      SELECT COUNT(*) INTO  CURR_VSTUPENKA_ID FROM VSTUPENKY;
+ 34      CURR_VSTUPENKA_ID := CURR_VSTUPENKA_ID+1;
+ 35      INSERT INTO VSTUPENKY VALUES (CURR_VSTUPENKA_ID, 1, 400, 2, 4, CURR_DATE, 9);
+ 36  
+ 37  
+ 38  end;
+ 39  /
+Vkladani do tabulky "SALY" zacina od id #1
+Do tabulky "SAL" vlozeno 20 radek
+Vkladani do tabulky "OSOBA" zacina od id #1
+Do tabulky "OSOBA" vlozeno 20 radek
+Vkladani do tabulky "PROMITANI" zacina od id #1
+Do tabulky "PROMITANI" vlozeno 50 radek
+ERROR-IO2:NESMÍ EXISTOVAT DVĚ PROMÍTANÍ VE STEJNÝ DATUM, VE STEJNÉM SÁLE
+1
+Do tabulky "REZERVACE" vlozeno 10 radek
+Do tabulky "VSTUPENKY" vlozeno 15 radek
+Do tabulky "VSTUPENKY" vlozeno 309 radek, do sálu č: 17 s kapacitou 294 je prodáno 294
+
+DECLARE
+*
+ERROR at line 1:
+ORA-20504: POČET PRODANÝCH VSTUPENEK NA PROMITANI NESMÍ BÝT VĚTŠÍ NĚŽ JE KAPACITA SALU
+ORA-06512: at "KORYTALE.CHECK_CAPACITY", line 13
+ORA-04088: error during execution of trigger 'KORYTALE.CHECK_CAPACITY'
+ORA-06512: at line 35
+
+https://docs.oracle.com/error-help/db/ora-20504/
+
+
+More Details :
+https://docs.oracle.com/error-help/db/ora-20504/
+https://docs.oracle.com/error-help/db/ora-06512/
+https://docs.oracle.com/error-help/db/ora-04088/
+SQL> spool off

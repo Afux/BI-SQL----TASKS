@@ -1,0 +1,38 @@
+SQL> set serveroutput on
+SQL> set echo on
+SQL> BEGIN
+  2  
+  3    -- Vydry Iason -- muzska
+  4    rodova_linie('Iason', 'mužská');
+  5     -- Vydry Iason -- zenska
+  6    rodova_linie('Iason', 'ženská');
+  7    -- Vydry Iason -- obe
+  8    rodova_linie('Iason', 'obě');
+  9      -- Vydry Zoran -- obe
+ 10    rodova_linie('Zoran', 'obě');
+ 11      -- Vydry Celestyn -- obe
+ 12    rodova_linie('Celestyn', 'obě');
+ 13  END;
+ 14  /
+Vypis rodokmene vydry: Iason, linie = mužská
+Generace: 1, Jmeno: Ringo
+Generace: 2, Jmeno: Nestor
+Vypis rodokmene vydry: Iason, linie = ženská
+Generace: 1, Jmeno: Lilien
+Generace: 2, Jmeno: Malvina
+Vypis rodokmene vydry: Iason, linie = obě
+Generace: 1, Jmeno: Lilien
+Generace: 1, Jmeno: Ringo
+Generace: 2, Jmeno: Malvina
+Generace: 2, Jmeno: Nestor
+Generace: 2, Jmeno: Nestor
+Generace: 2, Jmeno: Jarmila
+Vypis rodokmene vydry: Zoran, linie = obě
+Rodokmen vydry: Zoran nelze sestavit.
+Vypis rodokmene vydry: Celestyn, linie = obě
+Vydra Celestyn neexistuje.
+
+
+PL/SQL procedure successfully completed.
+
+SQL> spool off

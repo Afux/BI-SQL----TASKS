@@ -1,0 +1,427 @@
+SQL> set serveroutput on
+SQL> set echo on
+SQL> -- Skript, ktery otestuje celou ulohu
+SQL> -- vcetne vytvoreni databaze
+SQL> -- a vytvoreni PL/SQL kodu, ktery ulohu implementuje
+SQL> -- autor Michal Valenta (valenta)
+SQL> -- vytvoreni databaze
+SQL> @./create.sql
+SQL> -- oracle stale nepodporuje 
+SQL> -- DRROP TABLE <tablename> IF EXISTS;
+SQL> -- takze, zkratka dostaneme 3x chybu pri prvnim spusteni...
+SQL> 
+SQL> DROP TABLE c_OrderItem;
+
+Table C_ORDERITEM dropped.
+
+SQL> DROP TABLE c_FoodCatalog;
+
+Table C_FOODCATALOG dropped.
+
+SQL> DROP TABLE c_OrderEntity;
+
+Table C_ORDERENTITY dropped.
+
+SQL> 
+SQL> CREATE TABLE c_FoodCatalog (
+  2      id                  INTEGER NOT NULL,
+  3      name                VARCHAR2(64) NOT NULL,
+  4      packagesize         NUMBER NOT NULL,
+  5      packageunit         VARCHAR2(3) NOT NULL,
+  6      nutritionproteins   NUMBER NOT NULL,
+  7      nutritioncarbo      NUMBER NOT NULL,
+  8      nutritionfats       NUMBER NOT NULL
+  9  );
+
+Table C_FOODCATALOG created.
+
+SQL> 
+SQL> ALTER TABLE c_FoodCatalog ADD CONSTRAINT c_FoodCatalog_pk PRIMARY KEY ( id );
+
+Table C_FOODCATALOG altered.
+
+SQL> 
+SQL> CREATE TABLE c_OrderEntity (
+  2      id           INTEGER NOT NULL,
+  3      peopleName   VARCHAR2(64) NOT NULL,
+  4      createdate   DATE NOT NULL
+  5  );
+
+Table C_ORDERENTITY created.
+
+SQL> 
+SQL> ALTER TABLE c_OrderEntity ADD CONSTRAINT c_OrderEntity_pk PRIMARY KEY ( id );
+
+Table C_ORDERENTITY altered.
+
+SQL> 
+SQL> CREATE TABLE c_OrderItem (
+  2      orderEntity_id   INTEGER NOT NULL,
+  3      foodCatalog_id   INTEGER NOT NULL,
+  4      quantity         INTEGER NOT NULL
+  5  );
+
+Table C_ORDERITEM created.
+
+SQL> 
+SQL> ALTER TABLE c_OrderItem ADD CONSTRAINT c_OrderItem_pk PRIMARY KEY ( orderEntity_id, foodCatalog_id );
+
+Table C_ORDERITEM altered.
+
+SQL> 
+SQL> ALTER TABLE c_OrderItem
+  2      ADD CONSTRAINT related_order FOREIGN KEY ( orderEntity_id )
+  3          REFERENCES c_OrderEntity ( id );
+
+Table C_ORDERITEM altered.
+
+SQL> 
+SQL> ALTER TABLE c_OrderItem
+  2      ADD CONSTRAINT related_catalog FOREIGN KEY ( foodCatalog_id )
+  3          REFERENCES c_FoodCatalog ( id );
+
+Table C_ORDERITEM altered.
+
+SQL> -- vytvoreni plnicich prcedur
+SQL> @./plneni_foodcatalog.sql
+SQL> 
+SQL> CREATE OR REPLACE PROCEDURE fill_c_foodCatalog(rowsNum INTEGER, doTruncate BOOLEAN) AUTHID CURRENT_USER IS
+  2      startId INTEGER;
+  3      prepRow C_FOODCATALOG%ROWTYPE; -- objekt s properties radku tabulky
+  4      rndNum NUMBER;
+  5      rowInserted INTEGER;
+  6  
+  7      TYPE T_NAME IS VARRAY(20) OF VARCHAR2(64);
+  8      names T_NAME := T_NAME(
+  9          'Perlička',
+ 10          'Mini kuřátko',
+ 11          'Světničkové kuře prsní řízky',
+ 12          'Toms Pizza Picante',
+ 13          'Angelato Zmrzlina pistáciová',
+ 14          'Míša Protein Tvaroh zmrzlina v kelímku',
+ 15          'Angelato Sorbet mango',
+ 16          'G7 Čokoládový sorbet',
+ 17          'Řeznická šunka',
+ 18          'Teekanne Čaj průdušky a plíce',
+ 19          'Vlašské ořechy',
+ 20          'Rasochovy brambory',
+ 21          'Mandarinky chemicky neošetřené',
+ 22          'Hruška červená',
+ 23          'Mandarinky s lístkem',
+ 24          'Okurka hadovka',
+ 25          'La Parcela Rajčata',
+ 26          'Brambora konzumní',
+ 27          'Sójový nápoj',
+ 28          'Sýr s bylinkami'
+ 29      );
+ 30  
+ 31  BEGIN
+ 32      IF (doTruncate) THEN
+ 33          -- vkladani kompletne novych zaznamu
+ 34          EXECUTE IMMEDIATE 'DELETE FROM "C_FOODCATALOG"';
+ 35          --EXECUTE IMMEDIATE 'TRUNCATE TABLE "C_FOODCATALOG"';
+ 36          COMMIT;
+ 37  
+ 38          DBMS_OUTPUT.PUT_LINE('Tbl "c_FoodCatalog" promazana');
+ 39  
+ 40          startId := 1;
+ 41  
+ 42      ELSE
+ 43          -- pridani zaznamu
+ 44          SELECT MAX(id) INTO startId FROM C_FOODCATALOG;
+ 45          startId := startId + 1;
+ 46  
+ 47          DBMS_OUTPUT.PUT_LINE('Vkladani do "c_FoodCatalog" zacina od id #' || startId);
+ 48  
+ 49      END IF;
+ 50  
+ 51      rowInserted := 0;
+ 52  
+ 53      FOR cIdx IN 1..rowsNum LOOP
+ 54          prepRow.ID := startId;
+ 55          startId := startId + 1;
+ 56  
+ 57          prepRow.NAME := names(FLOOR(DBMS_RANDOM.value(1,20)));
+ 58          prepRow.PACKAGESIZE := DBMS_RANDOM.value(100, 2000) / 10.0;
+ 59  
+ 60          -- ruzne jednotky
+ 61          CASE ROUND(DBMS_RANDOM.value(1, 3))
+ 62              WHEN 1 THEN
+ 63                  prepRow.PACKAGEUNIT := 'Kg';
+ 64                  prepRow.PACKAGESIZE := DBMS_RANDOM.value(10, 100) / 10.0;
+ 65  
+ 66              WHEN 2 THEN
+ 67                  prepRow.PACKAGEUNIT := 'g';
+ 68                  prepRow.PACKAGESIZE := DBMS_RANDOM.value(100, 2000) / 10.0;
+ 69  
+ 70              WHEN 3 THEN
+ 71                  prepRow.PACKAGEUNIT := 'Ks';
+ 72                  prepRow.PACKAGESIZE := ROUND(DBMS_RANDOM.value(5, 30));
+ 73          END CASE;
+ 74  
+ 75          -- ziviny generovany tak, aby daly v souctu 100%
+ 76          rndNum := DBMS_RANDOM.value(0, 1000) / 10.0;
+ 77          prepRow.NUTRITIONCARBO := rndNum;
+ 78  
+ 79          rndNum := DBMS_RANDOM.value(0, 1000.00 - (prepRow.NUTRITIONCARBO * 10.0)) / 10.0;
+ 80          prepRow.NUTRITIONFATS := rndNum;
+ 81  
+ 82          prepRow.NUTRITIONPROTEINS := 100.0 - prepRow.NUTRITIONCARBO - prepRow.NUTRITIONFATS;
+ 83  
+ 84          INSERT INTO C_FOODCATALOG VALUES prepRow;
+ 85          rowInserted := rowInserted + sql%Rowcount;
+ 86          COMMIT;
+ 87  
+ 88      END LOOP;
+ 89  
+ 90      DBMS_OUTPUT.PUT_LINE('Do tbl "c_FoodCatalog" vlozeno ' || rowInserted || ' radek');
+ 91  
+ 92  END fill_c_foodCatalog;
+ 93  /
+
+Procedure FILL_C_FOODCATALOG compiled
+
+SQL> 
+SQL> @./plneni_orderentity.sql
+SQL> 
+SQL> CREATE OR REPLACE PROCEDURE fill_c_orderEntity(rowsNum INTEGER) AUTHID CURRENT_USER IS
+  2      TYPE T_RECS IS TABLE OF C_ORDERENTITY%ROWTYPE;
+  3      recs T_RECS;
+  4      cIdx INTEGER;
+  5      numToIns INTEGER;
+  6      insStep INTEGER;
+  7      pKey INTEGER;
+  8  
+  9      TYPE T_NAME IS VARRAY(15) OF VARCHAR2(64);
+ 10      names T_NAME := T_NAME(
+ 11          'Miloš',
+ 12          'Zora',
+ 13          'Ingrid',
+ 14          'Otilie',
+ 15          'Otýlie',
+ 16          'Zdislava',
+ 17          'Zdeslava',
+ 18          'Robin',
+ 19          'Marika',
+ 20          'Hynek',
+ 21          'Nela',
+ 22          'Blažej',
+ 23          'Jarmila',
+ 24          'Dobromila',
+ 25          'Vanda'
+ 26      );
+ 27      surNames T_NAME := T_NAME(
+ 28          'Svoboda',
+ 29          'Novotná',
+ 30          'Novotný',
+ 31          'Dvořáková',
+ 32          'Dvořák',
+ 33          'Černá',
+ 34          'Černý',
+ 35          'Procházková',
+ 36          'Procházka',
+ 37          'Kučerová',
+ 38          'Kučera',
+ 39          'Veselá',
+ 40          'Veselý',
+ 41          'Horáková',
+ 42          'Marková'
+ 43      );
+ 44  
+ 45  BEGIN
+ 46      EXECUTE IMMEDIATE 'DELETE FROM "C_ORDERENTITY"';
+ 47      COMMIT;
+ 48  
+ 49      DBMS_OUTPUT.PUT_LINE('Tbl "c_OrderEntity" promazana');
+ 50  
+ 51      numToIns := rowsNum;
+ 52      insStep := 10; -- delka kroku
+ 53      pKey := 1;
+ 54  
+ 55      WHILE (numToIns > 0) LOOP
+ 56          IF (insStep >= numToIns) THEN
+ 57              insStep := numToIns; -- uz zbyva mene zaznamu nez je krok
+ 58          END IF;
+ 59  
+ 60          recs := T_RECS();
+ 61  
+ 62          FOR cIdx IN 1..insStep LOOP
+ 63  
+ 64              recs.extend(1);
+ 65  
+ 66              recs(cIdx).ID := pKey;
+ 67              pKey := pKey + 1;
+ 68  
+ 69              recs(cIdx).PEOPLENAME := names(FLOOR(DBMS_RANDOM.value(1,15))) || ' ' || surNames(FLOOR(DBMS_RANDOM.value(1,15)));
+ 70              recs(cIdx).CREATEDATE := CURRENT_DATE;
+ 71  
+ 72          END LOOP;
+ 73  
+ 74          -- nalyti zaznamu v davce
+ 75          FORALL cIdx IN INDICES OF recs SAVE EXCEPTIONS
+ 76              INSERT INTO C_ORDERENTITY VALUES recs(cIdx);
+ 77          DBMS_OUTPUT.PUT_LINE('Do tbl "c_OrderEntity" vlozeno ' || sql%Rowcount || ' radek');
+ 78          COMMIT;
+ 79  
+ 80          numToIns := numToIns - insStep;
+ 81      END LOOP;
+ 82  END fill_c_orderEntity;
+ 83  /
+
+Procedure FILL_C_ORDERENTITY compiled
+
+SQL> 
+SQL> 
+SQL> -- tato prcedura plni vztahovou tabulku c_orderitem
+SQL> -- v ni se nahodne vybiraji data z tabulek c_footcatalog a c_oderentity
+SQL> @./plneni_orderitem.sql
+SQL> 
+SQL> CREATE OR REPLACE PROCEDURE fill_c_orderItem(relCount INTEGER) AUTHID CURRENT_USER IS
+  2      cIdx INTEGER;
+  3      orderId INTEGER;
+  4      catalogId INTEGER;
+  5      quantity INTEGER;
+  6  
+  7      TYPE T_NUMBERS IS TABLE OF INTEGER;
+  8      orderIdList T_NUMBERS;
+  9      catalogIdList T_NUMBERS;
+ 10  
+ 11      relCountRemain INTEGER;
+ 12      rowInserted INTEGER;
+ 13      exCnt INTEGER;
+ 14  
+ 15  BEGIN
+ 16      EXECUTE IMMEDIATE 'DELETE FROM "C_ORDERITEM"';
+ 17      COMMIT;
+ 18  
+ 19      DBMS_OUTPUT.PUT_LINE('Tbl "c_OrderItem" promazana');
+ 20  
+ 21      rowInserted := 0;
+ 22  
+ 23      -- nacteni seznamu idcek
+ 24      SELECT id BULK COLLECT INTO orderIdList FROM C_ORDERENTITY;
+ 25      SELECT id BULK COLLECT INTO catalogIdList FROM C_FOODCATALOG;
+ 26  
+ 27      relCountRemain := relCount;
+ 28  
+ 29      WHILE (relCountRemain > 0) LOOP
+ 30  
+ 31          -- prirazeni nahodnych idcek
+ 32          orderId := orderIdList(FLOOR(DBMS_RANDOM.value(1, orderIdList.COUNT)));
+ 33          catalogId := catalogIdList(FLOOR(DBMS_RANDOM.value(1, catalogIdList.COUNT)));
+ 34          quantity := ROUND(DBMS_RANDOM.value(1, 20));
+ 35  
+ 36          -- hledani pripadne kolize
+ 37          SELECT COUNT(*) INTO exCnt FROM C_ORDERITEM
+ 38          WHERE orderEntity_id = orderId AND foodCatalog_id = catalogId;
+ 39  
+ 40          IF (exCnt = 0) THEN
+ 41              INSERT INTO C_ORDERITEM VALUES (orderId, catalogId, quantity);
+ 42              rowInserted := rowInserted + sql%Rowcount;
+ 43              COMMIT;
+ 44  
+ 45              -- nebyla nalezena kolize - zbyva o jedna mene zaznamu
+ 46              relCountRemain := relCountRemain - 1;
+ 47          END IF;
+ 48  
+ 49      END LOOP;
+ 50  
+ 51      DBMS_OUTPUT.PUT_LINE('Do vztahove tbl "c_OrderItem" vlozeno ' || rowInserted || ' radek');
+ 52  
+ 53  END fill_c_orderItem;
+ 54  /
+
+Procedure FILL_C_ORDERITEM compiled
+
+SQL> 
+SQL> -- kontrola procedur
+SQL> -- TABULKA C_FOOTKATALOG
+SQL>     select count(*) from c_foodcatalog;
+
+   COUNT(*) 
+___________ 
+          0 
+
+SQL>     -- ocekava se 0 radku
+SQL> begin
+  2      -- plneni s promazanim (druhy parametr)
+  3      fill_c_foodCatalog(20, True);
+  4      -- plneni bez promazani (druhý parametr)
+  5      fill_c_foodCatalog(20, False);
+  6  end;
+  7  /
+Tbl "c_FoodCatalog" promazana
+Do tbl "c_FoodCatalog" vlozeno 20 radek
+Vkladani do "c_FoodCatalog" zacina od id #21
+Do tbl "c_FoodCatalog" vlozeno 20 radek
+
+
+PL/SQL procedure successfully completed.
+
+SQL>     select count(*) from c_foodcatalog;
+
+   COUNT(*) 
+___________ 
+         40 
+
+SQL>     -- očekkava se 40 radku
+SQL> -- TABULKA C_ORDERENTITY
+SQL>     select count(*) from c_orderentity;
+
+   COUNT(*) 
+___________ 
+          0 
+
+SQL>     -- ocekava se 0 radku
+SQL> begin
+  2      fill_c_orderEntity(100);
+  3  end;
+  4  /
+Tbl "c_OrderEntity" promazana
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+Do tbl "c_OrderEntity" vlozeno 10 radek
+
+
+PL/SQL procedure successfully completed.
+
+SQL>    select count(*) from c_orderentity;
+
+   COUNT(*) 
+___________ 
+        100 
+
+SQL>     -- ocekava se 100 radku
+SQL> -- VZTAHOVA TABULKA C_ORDERITEM
+SQL>     select count(*) from c_orderitem;
+
+   COUNT(*) 
+___________ 
+          0 
+
+SQL>     -- ocekava se 0 radku
+SQL> begin
+  2      fill_c_orderItem(500);
+  3  end;
+  4  /
+Tbl "c_OrderItem" promazana
+Do vztahove tbl "c_OrderItem" vlozeno 500 radek
+
+
+PL/SQL procedure successfully completed.
+
+SQL>     select count(*) from c_orderitem;
+
+   COUNT(*) 
+___________ 
+        500 
+
+SQL>     -- ocekava se 0 radku
+SQL> spool off

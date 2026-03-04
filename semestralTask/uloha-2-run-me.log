@@ -1,0 +1,67 @@
+SQL> set serveroutput on
+SQL> set echo on
+SQL> @./uloha-2.sql
+SQL> CREATE OR REPLACE TRIGGER zkontroluj_psp BEFORE INSERT OR UPDATE ON plavba_s_pruvodcem 
+  2  FOR EACH ROW
+  3  DECLARE
+  4      m_pocet_mist INTEGER;
+  5      m_cnt INTEGER;
+  6      m_namornik_jmeno VARCHAR2(20 BYTE);
+  7  BEGIN
+  8      SELECT JMENON INTO m_namornik_jmeno  FROM NAMORNIK N WHERE N.NID = :NEW.NID;
+  9      SELECT POCET_MIST INTO m_pocet_mist  FROM LOD L WHERE L.LODID = :NEW.ID_LOD;
+ 10      SELECT COALESCE(COUNT(*),0) INTO m_cnt FROM POKRYTI P JOIN LOD L on (L.LODID = P.LODID)
+ 11      WHERE L.POCET_MIST >= m_pocet_mist AND  P.NID=:NEW.NID;
+ 12      IF (m_cnt = 0)
+ 13          THEN
+ 14              DBMS_OUTPUT.PUT_LINE('ORA-20002: Pro tuto plavbu není námořník '||m_namornik_jmeno||' kvalifikován.');
+ 15              --RAISE_APPLICATION_ERROR(-20002,' Pro tuto plavbu není námořník '|| m_namornik_jmeno ||' kvalifikován');
+ 16      ELSE 
+ 17              DBMS_OUTPUT.PUT_LINE('Námořník '||m_namornik_jmeno||' může vykonávat plavbu.');
+ 18      END IF;
+ 19  
+ 20  END zkontroluj_psp;
+ 21  /
+
+Trigger ZKONTROLUJ_PSP compiled
+
+SQL> DECLARE
+  2  CURR_DATE DATE := CURRENT_DATE();
+  3  curr_name VARCHAR2(20 BYTE);
+  4  BEGIN
+  5  
+  6  -- Pridani plavby s lodi s kapacitou 145 a namornikem č. 8, který muze ridit  - OK
+  7  SELECT JMENON INTO curr_name FROM NAMORNIK WHERE NID = 8;
+  8  DBMS_OUTPUT.PUT_LINE('Pridaní námořníka '||curr_name);
+  9  INSERT INTO plavba_s_pruvodcem VALUES (7,8,8,CURR_DATE);
+ 10  
+ 11  -- Pridani plavby lodi s ID 8 a jinym namornikem - TRIGGER
+ 12  SELECT JMENON INTO curr_name FROM NAMORNIK WHERE NID = 2;
+ 13  DBMS_OUTPUT.PUT_LINE('Změna na námořníka '||curr_name);
+ 14  INSERT INTO plavba_s_pruvodcem VALUES (7,8,2,CURR_DATE);
+ 15  
+ 16  -- Zmena ID lodi na mensi lod s kapacitou 50 - OK
+ 17  DBMS_OUTPUT.PUT_LINE('Změna na mensi lod');
+ 18  UPDATE plavba_s_pruvodcem SET ID_LOD = 2 WHERE ID_LOD = 8 AND NID = 8 AND DATUM_PL=CURR_DATE;
+ 19  
+ 20  -- Zmena ID namornika na toho, kdo nemuze ridit lod - TRIGGER
+ 21  SELECT JMENON INTO curr_name FROM NAMORNIK WHERE NID = 1;
+ 22  DBMS_OUTPUT.PUT_LINE('Změna na námořníka '||curr_name);
+ 23  UPDATE plavba_s_pruvodcem SET NID = 1 WHERE  ID_LOD = 2 AND NID = 8 AND DATUM_PL=CURR_DATE;
+ 24  
+ 25  DELETE FROM plavba_s_pruvodcem WHERE DATUM_PL=CURR_DATE;
+ 26  END;
+ 27  /
+Pridaní námořníka Brutus
+Námořník Brutus může vykonávat plavbu.
+Změna na námořníka Lubber
+ORA-20002: Pro tuto plavbu není námořník Lubber kvalifikován.
+Změna na mensi lod
+Námořník Brutus může vykonávat plavbu.
+Změna na námořníka Dustin
+ORA-20002: Pro tuto plavbu není námořník Dustin kvalifikován.
+
+
+PL/SQL procedure successfully completed.
+
+SQL> SPOOL OFF
