@@ -1,29 +1,31 @@
-SQL> set serveroutput on
-SQL> set echo on
+SQL> 
 SQL> @./uloha-2.sql
-SQL> CREATE OR REPLACE TRIGGER zkontroluj_psp BEFORE INSERT OR UPDATE ON plavba_s_pruvodcem 
+SQL> CREATE OR REPLACE TRIGGER check_sailor_qualification BEFORE INSERT OR UPDATE ON plavba_s_pruvodcem 
   2  FOR EACH ROW
   3  DECLARE
-  4      m_pocet_mist INTEGER;
-  5      m_cnt INTEGER;
-  6      m_namornik_jmeno VARCHAR2(20 BYTE);
+  4      v_required_seats INTEGER;
+  5      v_qualification_count INTEGER;
+  6      v_sailor_name VARCHAR2(20 BYTE);
   7  BEGIN
-  8      SELECT JMENON INTO m_namornik_jmeno  FROM NAMORNIK N WHERE N.NID = :NEW.NID;
-  9      SELECT POCET_MIST INTO m_pocet_mist  FROM LOD L WHERE L.LODID = :NEW.ID_LOD;
- 10      SELECT COALESCE(COUNT(*),0) INTO m_cnt FROM POKRYTI P JOIN LOD L on (L.LODID = P.LODID)
- 11      WHERE L.POCET_MIST >= m_pocet_mist AND  P.NID=:NEW.NID;
- 12      IF (m_cnt = 0)
- 13          THEN
- 14              DBMS_OUTPUT.PUT_LINE('ORA-20002: Pro tuto plavbu není námořník '||m_namornik_jmeno||' kvalifikován.');
- 15              --RAISE_APPLICATION_ERROR(-20002,' Pro tuto plavbu není námořník '|| m_namornik_jmeno ||' kvalifikován');
- 16      ELSE 
- 17              DBMS_OUTPUT.PUT_LINE('Námořník '||m_namornik_jmeno||' může vykonávat plavbu.');
- 18      END IF;
- 19  
- 20  END zkontroluj_psp;
- 21  /
+  8      SELECT JMENON INTO v_sailor_name FROM NAMORNIK N WHERE N.NID = :NEW.NID;
+  9      SELECT POCET_MIST INTO v_required_seats FROM LOD L WHERE L.LODID = :NEW.ID_LOD;
+ 10      SELECT COALESCE(COUNT(*),0) INTO v_qualification_count
+ 11        FROM POKRYTI P
+ 12        JOIN LOD L ON (L.LODID = P.LODID)
+ 13       WHERE L.POCET_MIST >= v_required_seats
+ 14         AND P.NID = :NEW.NID;
+ 15  
+ 16      IF v_qualification_count = 0 THEN
+ 17          DBMS_OUTPUT.PUT_LINE('ORA-20002: Sailor '|| v_sailor_name ||' is not qualified for this voyage.');
+ 18          -- RAISE_APPLICATION_ERROR(-20002,'Sailor '|| v_sailor_name ||' is not qualified for this voyage.');
+ 19      ELSE
+ 20          DBMS_OUTPUT.PUT_LINE('Sailor '|| v_sailor_name ||' is qualified for this voyage.');
+ 21      END IF;
+ 22  
+ 23  END check_sailor_qualification;
+ 24  /
 
-Trigger ZKONTROLUJ_PSP compiled
+Trigger CHECK_SAILOR_QUALIFICATION compiled
 
 SQL> DECLARE
   2  CURR_DATE DATE := CURRENT_DATE();
@@ -53,13 +55,13 @@ SQL> DECLARE
  26  END;
  27  /
 Pridaní námořníka Brutus
-Námořník Brutus může vykonávat plavbu.
+Sailor Brutus is qualified for this voyage.
 Změna na námořníka Lubber
-ORA-20002: Pro tuto plavbu není námořník Lubber kvalifikován.
+ORA-20002: Sailor Lubber is not qualified for this voyage.
 Změna na mensi lod
-Námořník Brutus může vykonávat plavbu.
+Sailor Brutus is qualified for this voyage.
 Změna na námořníka Dustin
-ORA-20002: Pro tuto plavbu není námořník Dustin kvalifikován.
+ORA-20002: Sailor Dustin is not qualified for this voyage.
 
 
 PL/SQL procedure successfully completed.

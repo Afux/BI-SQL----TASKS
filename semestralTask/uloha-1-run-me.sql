@@ -7,11 +7,11 @@ set echo on
 BEGIN
 
 
-DBMS_OUTPUT.PUT_LINE('Zakaznik Gerald ma rezerovanych ' || pocty_mist_v_rez('Gerald') ||' mist.');
+DBMS_OUTPUT.PUT_LINE('Customer Gerald has reserved ' || count_reserved_seats_by_customer('Gerald') ||' seats.');
 
-DBMS_OUTPUT.PUT_LINE('Zakaznik Odysseus ma rezerovanych ' || pocty_mist_v_rez('Odysseus') ||' mist.');
+DBMS_OUTPUT.PUT_LINE('Customer Odysseus has reserved ' || count_reserved_seats_by_customer('Odysseus') ||' seats.');
 
-DBMS_OUTPUT.PUT_LINE('Zakaznik Yoda ma rezerovanych ' || pocty_mist_v_rez('Yoda') ||' mist.');
+DBMS_OUTPUT.PUT_LINE('Customer Yoda has reserved ' || count_reserved_seats_by_customer('Yoda') ||' seats.');
 
 
 END;

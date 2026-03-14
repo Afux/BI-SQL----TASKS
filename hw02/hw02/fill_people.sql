@@ -1,9 +1,9 @@
-CREATE OR REPLACE PROCEDURE fill_osoby(rowCnt INTEGER) AUTHID CURRENT_USER AS
+CREATE OR REPLACE PROCEDURE fill_people(rowCnt INTEGER) AUTHID CURRENT_USER AS
     
     currID INTEGER;
-    rowRecord OSOBA%ROWTYPE;
+    rowRecord PEOPLE%ROWTYPE;
     rowInserted INTEGER;
-    V_POM INTEGER;
+    v_count INTEGER;
     TYPE T_NAME IS VARRAY(20) OF VARCHAR2(64);
     surNames T_NAME := T_NAME(
         'Groombridge',
@@ -51,29 +51,29 @@ CREATE OR REPLACE PROCEDURE fill_osoby(rowCnt INTEGER) AUTHID CURRENT_USER AS
     );
 
 BEGIN
-    SELECT COUNT(*) INTO V_POM FROM OSOBA;
-        IF V_POM = 0 THEN
+    SELECT COUNT(*) INTO v_count FROM PEOPLE;
+        IF v_count = 0 THEN
             currID := 1;
         ELSE
-         SELECT MAX(id) INTO currID FROM OSOBA;
+         SELECT MAX(ID) INTO currID FROM PEOPLE;
          currID := currID + 1;
         END IF;
 
-    DBMS_OUTPUT.PUT_LINE('Vkladani do tabulky "OSOBA" zacina od id #' || currID);
+    DBMS_OUTPUT.PUT_LINE('Inserting into table "PEOPLE" starting from id #' || currID);
     
     rowInserted := 0;
 
     FOR ind IN 1..rowCnt LOOP
-        rowRecord.id := currID;
+        rowRecord.ID := currID;
         currID := currID + 1;
-        rowRecord.jmeno :=  names(FLOOR(DBMS_RANDOM.value(1,20)));
-        rowRecord.prijmeni := surNames(FLOOR(DBMS_RANDOM.value(1,20)));
-        INSERT INTO OSOBA VALUES rowRecord;
+        rowRecord.FIRST_NAME :=  names(FLOOR(DBMS_RANDOM.value(1,20)));
+        rowRecord.LAST_NAME := surNames(FLOOR(DBMS_RANDOM.value(1,20)));
+        INSERT INTO PEOPLE VALUES rowRecord;
         rowInserted := rowInserted + sql%Rowcount;
         COMMIT;
     END LOOP;
 
-    DBMS_OUTPUT.PUT_LINE('Do tabulky "OSOBA" vlozeno ' || rowInserted || ' radek');
+    DBMS_OUTPUT.PUT_LINE('Inserted ' || rowInserted || ' rows into "PEOPLE"');
 
-END fill_osoby;
+END fill_people;
 /

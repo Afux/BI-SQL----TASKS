@@ -1,24 +1,25 @@
-CREATE OR REPLACE FUNCTION pocty_mist_v_rez (name VARCHAR)
+CREATE OR REPLACE FUNCTION count_reserved_seats_by_customer(customer_name VARCHAR)
 RETURN INTEGER AS
- ret_cnt INTEGER;
- m_id_zakaz NUMBER;
- m_zakaznik_exists INTEGER;
- m_zakaznik_has_reserv INTEGER;
+    v_reserved_count INTEGER;
+    v_customer_id NUMBER;
+    v_customer_exists INTEGER;
 BEGIN
-   ret_cnt :=-1;
-  
-    SELECT COUNT(*) INTO m_zakaznik_exists FROM ZAKAZNIK WHERE JMENOZ = name;
+    v_reserved_count := -1;
 
-    IF m_zakaznik_exists = 0 THEN
-       -- raise_application_error (-20001, 'Zákazník se jménem '||name||' není registrovaným zákazníkem.');
-        DBMS_OUTPUT.PUT_LINE('ORA-20001: Zákazník se jménem '||name||' není registrovaným zákazníkem.');
+    SELECT COUNT(*) INTO v_customer_exists FROM ZAKAZNIK WHERE JMENOZ = customer_name;
 
+    IF v_customer_exists = 0 THEN
+        -- raise_application_error(-20001, 'Customer with name '||customer_name||' is not registered.');
+        DBMS_OUTPUT.PUT_LINE('ORA-20001: Customer with name '||customer_name||' is not registered.');
     ELSE
-        SELECT ZID INTO m_id_zakaz FROM ZAKAZNIK WHERE JMENOZ = name;
-        SELECT COALESCE(SUM (POCET_MIST),0)  INTO ret_cnt FROM LOD L 
-        JOIN REZERVACE R ON (L.LODid=R.LODid) WHERE R.ZID = m_id_zakaz;
-        --DBMS_OUTPUT.PUT_LINE('Zakaznik '|| name ||' ma rezerovanych ' || ret_cnt ||' mist.');
+        SELECT ZID INTO v_customer_id FROM ZAKAZNIK WHERE JMENOZ = customer_name;
+        SELECT COALESCE(SUM(POCET_MIST),0) INTO v_reserved_count
+          FROM LOD L
+          JOIN REZERVACE R ON (L.LODid = R.LODid)
+         WHERE R.ZID = v_customer_id;
+        -- DBMS_OUTPUT.PUT_LINE('Customer '|| customer_name ||' has reserved '|| v_reserved_count ||' seats.');
     END IF;
-   RETURN ret_cnt;
+
+    RETURN v_reserved_count;
 END;
 /

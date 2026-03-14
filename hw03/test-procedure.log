@@ -1,0 +1,87 @@
+SQL> 
+SQL> @./procedure.sql
+SQL> CREATE OR REPLACE PROCEDURE ancestry_line (p_name VARCHAR2, p_type VARCHAR2)
+  2  AS
+  3      v_exists NUMBER;
+  4      v_otter_id NUMBER;
+  5      v_has_lineage NUMBER;
+  6  
+  7      CURSOR lineage_cur (otter_id NUMBER, line_type VARCHAR2) IS
+  8          -- Query adapted from "queries.sql"
+  9          WITH lineage(generation, cv_father_c, cv_mother_c, otter_name_c, cv_c) AS 
+ 10              (SELECT 0, FATHER, MOTHER, NAME, CV
+ 11              FROM OTTER V
+ 12              WHERE cv = otter_id
+ 13              UNION ALL
+ 14              SELECT generation + 1, V2.FATHER, V2.MOTHER, V2.NAME, V2.CV 
+ 15              FROM OTTER V2 INNER JOIN lineage L ON
+ 16                  (
+ 17                      (line_type = 'male' AND (L.cv_father_c = V2.CV)) OR
+ 18                      (line_type = 'female' AND (L.cv_mother_c = V2.CV)) OR 
+ 19                      (line_type = 'both' AND ((L.cv_father_c = V2.CV) OR (L.cv_mother_c = V2.CV)))
+ 20                  )
+ 21              )
+ 22          SELECT generation, otter_name_c, cv_c FROM lineage WHERE NOT cv_c = otter_id;
+ 23  
+ 24  BEGIN
+ 25       v_has_lineage := 0;
+ 26      DBMS_OUTPUT.PUT_LINE( 'Displaying ancestry line for otter: '||p_name||', type = '|| p_type );
+ 27       -- Check if an otter with this name exists
+ 28      SELECT COUNT(*) INTO v_exists FROM otter WHERE name = p_name;
+ 29      IF v_exists = 0 THEN
+ 30          DBMS_OUTPUT.PUT_LINE('Otter ' || p_name || ' does not exist.');
+ 31      ELSE
+ 32          -- Get otter id by name
+ 33          SELECT CV INTO v_otter_id FROM otter WHERE name = p_name;
+ 34          FOR cur_record IN lineage_cur(v_otter_id, p_type)
+ 35          LOOP
+ 36              DBMS_OUTPUT.PUT_LINE( 'Generation: '||cur_record.generation
+ 37              ||', Name: '||cur_record.otter_name_c);
+ 38              v_has_lineage := 1;
+ 39          END LOOP;
+ 40          IF v_has_lineage = 0 THEN
+ 41              DBMS_OUTPUT.PUT_LINE( 'Ancestry for otter: '||p_name||' cannot be composed.');
+ 42          END IF;
+ 43      END IF;
+ 44  END;
+ 45  /
+
+Procedure ANCESTRY_LINE compiled
+
+SQL> 
+SQL> BEGIN
+  2  
+  3    -- Otter Iason -- male
+  4    ancestry_line('Iason', 'male');
+  5     -- Otter Iason -- female
+  6    ancestry_line('Iason', 'female');
+  7    -- Otter Iason -- both
+  8    ancestry_line('Iason', 'both');
+  9      -- Otter Zoran -- both
+ 10    ancestry_line('Zoran', 'both');
+ 11      -- Otter Celestyn -- both
+ 12    ancestry_line('Celestyn', 'both');
+ 13  END;
+ 14  /
+Displaying ancestry line for otter: Iason, type = male
+Generation: 1, Name: Ringo
+Generation: 2, Name: Nestor
+Displaying ancestry line for otter: Iason, type = female
+Generation: 1, Name: Lilien
+Generation: 2, Name: Malvina
+Displaying ancestry line for otter: Iason, type = both
+Generation: 1, Name: Lilien
+Generation: 1, Name: Ringo
+Generation: 2, Name: Malvina
+Generation: 2, Name: Nestor
+Generation: 2, Name: Nestor
+Generation: 2, Name: Jarmila
+Displaying ancestry line for otter: Zoran, type = both
+Ancestry for otter: Zoran cannot be composed.
+Displaying ancestry line for otter: Celestyn, type = both
+Otter Celestyn does not exist.
+
+
+PL/SQL procedure successfully completed.
+
+SQL> spool off;

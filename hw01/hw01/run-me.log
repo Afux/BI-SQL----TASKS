@@ -1,313 +1,311 @@
 SQL> 
-SQL> -- vytvoreni databaze
+SQL> -- create schema
 SQL> @./create_script.sql
-SQL> DROP TABLE REZERVACE;
+SQL> DROP TABLE RESERVATION;
 
-Table dropped.
+Table RESERVATION dropped.
 
-SQL> DROP TABLE PROMITANI;
+SQL> DROP TABLE SCREENING;
 
-Table dropped.
+Table SCREENING dropped.
 
-SQL> DROP TABLE OSOBA;
+SQL> DROP TABLE PERSON;
 
-Table dropped.
+Table PERSON dropped.
 
 SQL> 
-SQL> CREATE TABLE PROMITANI (
-  2  	 id			 INTEGER NOT NULL,
-  3  	 datum_promitani   DATE NOT NULL
+SQL> CREATE TABLE SCREENING (
+  2      id                  INTEGER NOT NULL,
+  3      screening_date      DATE NOT NULL
   4  );
 
-Table created.
+Table SCREENING created.
 
 SQL> 
-SQL> ALTER TABLE PROMITANI ADD CONSTRAINT PROMITANI_PK PRIMARY KEY ( id );
+SQL> ALTER TABLE SCREENING ADD CONSTRAINT SCREENING_PK PRIMARY KEY (id);
 
-Table altered.
+Table SCREENING altered.
 
 SQL> 
-SQL> CREATE TABLE Rezervace (
-  2  	 id_rezervace  INTEGER NOT NULL,
-  3  	 id_osoby      INTEGER NOT NULL,
-  4  	 id_promitani  INTEGER NOT NULL,
-  5  	 pocetOsob     INTEGER NOT NULL,
-  6  	 jeZaplacena   INTEGER NOT NULL
+SQL> CREATE TABLE RESERVATION (
+  2      reservation_id  INTEGER NOT NULL,
+  3      person_id       INTEGER NOT NULL,
+  4      screening_id    INTEGER NOT NULL,
+  5      num_people      INTEGER NOT NULL,
+  6      is_paid         INTEGER NOT NULL
   7  );
 
-Table created.
+Table RESERVATION created.
 
 SQL> 
-SQL> ALTER TABLE REZERVACE ADD CONSTRAINT REZERVACE_PK PRIMARY KEY ( id_rezervace );
+SQL> ALTER TABLE RESERVATION ADD CONSTRAINT RESERVATION_PK PRIMARY KEY (reservation_id);
 
-Table altered.
+Table RESERVATION altered.
 
 SQL> 
-SQL> CREATE TABLE Osoba (
-  2  	 id	    INTEGER NOT NULL,
-  3  	 jmeno	    VARCHAR(64) NOT NULL,
-  4  	 prijmeni   VARCHAR(64) NOT NULL
+SQL> CREATE TABLE PERSON (
+  2      id          INTEGER NOT NULL,
+  3      first_name  VARCHAR(64) NOT NULL,
+  4      last_name   VARCHAR(64) NOT NULL
   5  );
 
-Table created.
+Table PERSON created.
 
 SQL> 
-SQL> ALTER TABLE Osoba ADD CONSTRAINT Osoba_pk PRIMARY KEY ( id );
+SQL> ALTER TABLE PERSON ADD CONSTRAINT PERSON_PK PRIMARY KEY (id);
 
-Table altered.
-
-SQL> 
-SQL> ALTER TABLE Rezervace
-  2  	 ADD CONSTRAINT related_osoba FOREIGN KEY ( id_osoby )
-  3  	     REFERENCES Osoba ( id );
-
-Table altered.
+Table PERSON altered.
 
 SQL> 
-SQL> ALTER TABLE Rezervace
-  2  	 ADD CONSTRAINT related_promitani FOREIGN KEY ( id_promitani )
-  3  	     REFERENCES Promitani ( id );
+SQL> ALTER TABLE RESERVATION
+  2      ADD CONSTRAINT fk_person FOREIGN KEY (person_id)
+  3          REFERENCES PERSON (id);
 
-Table altered.
+Table RESERVATION altered.
 
-SQL> @./filling_promitani.sql
-SQL> CREATE OR REPLACE PROCEDURE fill_promitani(rowCnt INTEGER) AUTHID CURRENT_USER AS
-  2  	 currID INTEGER;
-  3  	 rowRecord PROMITANI%ROWTYPE;
-  4  	 rowInserted INTEGER;
-  5  	 V_POM INTEGER;
+SQL> 
+SQL> ALTER TABLE RESERVATION
+  2      ADD CONSTRAINT fk_screening FOREIGN KEY (screening_id)
+  3          REFERENCES SCREENING (id);
+
+Table RESERVATION altered.
+
+SQL> @./filling_screenings.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_screenings(rowCnt INTEGER) AUTHID CURRENT_USER AS
+  2      currID INTEGER;
+  3      rowRecord SCREENING%ROWTYPE;
+  4      rowInserted INTEGER;
+  5      V_POM INTEGER;
   6  
-  7  
-  8  BEGIN
-  9  
- 10  	 SELECT COUNT(*) INTO V_POM FROM PROMITANI;
- 11  	     IF V_POM = 0 THEN
- 12  		 currID := 1;
- 13  	     ELSE
- 14  	      SELECT MAX(id) INTO currID FROM PROMITANI;
- 15  	      currID := currID + 1;
- 16  	     END IF;
- 17  
- 18  	 DBMS_OUTPUT.PUT_LINE('Vkladani do tabulky "PROMITANI" zacina od id #' || currID);
- 19  
- 20  
- 21  
- 22  	 rowInserted := 0;
- 23  	 FOR ind IN 1..rowCnt LOOP
- 24  	     rowRecord.id := currID;
- 25  	     currID := currID + 1;
- 26  	     rowRecord.datum_promitani := TRUNC (SYSDATE, 'MM');
- 27  	     rowRecord.datum_promitani :=  rowRecord.datum_promitani + FLOOR(DBMS_RANDOM.value(1,1000));
- 28  	     INSERT INTO PROMITANI VALUES rowRecord;
- 29  	     rowInserted := rowInserted + sql%Rowcount;
- 30  	     COMMIT;
- 31  
- 32  	 END LOOP;
- 33  
- 34  	 DBMS_OUTPUT.PUT_LINE('Do tabulky "PROMITANI" vlozeno ' || rowInserted || ' radek');
- 35  
- 36  END fill_promitani;
- 37  /
+  7  BEGIN
+  8  
+  9      SELECT COUNT(*) INTO V_POM FROM SCREENING;
+ 10          IF V_POM = 0 THEN
+ 11              currID := 1;
+ 12          ELSE
+ 13           SELECT MAX(id) INTO currID FROM SCREENING;
+ 14           currID := currID + 1;
+ 15          END IF;
+ 16  
+ 17      DBMS_OUTPUT.PUT_LINE('Inserting into table "SCREENING" starting at id #' || currID);
+ 18  
+ 19      rowInserted := 0;
+ 20      FOR ind IN 1..rowCnt LOOP
+ 21          rowRecord.id := currID;
+ 22          currID := currID + 1;
+ 23          rowRecord.screening_date := TRUNC (SYSDATE, 'MM');
+ 24          rowRecord.screening_date :=  rowRecord.screening_date + FLOOR(DBMS_RANDOM.value(1,1000));
+ 25          INSERT INTO SCREENING VALUES rowRecord;
+ 26          rowInserted := rowInserted + sql%Rowcount;
+ 27          COMMIT;
+ 28  
+ 29      END LOOP;
+ 30  
+ 31      DBMS_OUTPUT.PUT_LINE('Inserted ' || rowInserted || ' rows into "SCREENING"');
+ 32  
+ 33  END fill_screenings;
+ 34  /
 
-Procedure created.
+Procedure FILL_SCREENINGS compiled
 
-SQL> @./filling_osoby.sql
-SQL> CREATE OR REPLACE PROCEDURE fill_osoby(rowCnt INTEGER) AUTHID CURRENT_USER AS
-  2  
-  3  	 currID INTEGER;
-  4  	 rowRecord OSOBA%ROWTYPE;
-  5  	 rowInserted INTEGER;
-  6  	 V_POM INTEGER;
-  7  	 TYPE T_NAME IS VARRAY(20) OF VARCHAR2(64);
-  8  	 surNames T_NAME := T_NAME(
-  9  	     'Groombridge',
- 10  	     'Mizzen',
- 11  	     'Girogetti',
- 12  	     'Massie',
- 13  	     'Burniston',
- 14  	     'Baughn',
- 15  	     'Southers',
- 16  	     'Mogie',
- 17  	     'Callaghan',
- 18  	     'York',
- 19  	     'Feeley',
- 20  	     'Gainseford',
- 21  	     'Etuck',
- 22  	     'Lepick',
- 23  	     'Guilayn',
- 24  	     'Ezzle',
- 25  	     'De Carolis',
- 26  	     'Orta',
- 27  	     'Peery',
- 28  	     'Ragbourn'
- 29  	 );
- 30  	 names T_NAME := T_NAME(
- 31  	     'Leandra',
- 32  	     'Wyatt',
- 33  	     'Ancell',
- 34  	     'Cozmo',
- 35  	     'Justinian',
- 36  	     'Dinnie',
- 37  	     'Elianore',
- 38  	     'Rivkah',
- 39  	     'Goldi',
- 40  	     'Wynn',
- 41  	     'Morris',
- 42  	     'Ezequiel',
- 43  	     'Alvie',
- 44  	     'Trenna',
- 45  	     'Marleen',
- 46  	     'Wakefield',
- 47  	     'Isabella',
- 48  	     'Manfred',
- 49  	     'Travis',
- 50  	     'Darci'
- 51  	 );
+SQL> @./filling_persons.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_persons(rowCnt INTEGER) AUTHID CURRENT_USER AS
+  2      
+  3      currID INTEGER;
+  4      rowRecord PERSON%ROWTYPE;
+  5      rowInserted INTEGER;
+  6      V_POM INTEGER;
+  7      TYPE T_NAME IS VARRAY(20) OF VARCHAR2(64);
+  8      surNames T_NAME := T_NAME(
+  9          'Groombridge',
+ 10          'Mizzen',
+ 11          'Girogetti',
+ 12          'Massie',
+ 13          'Burniston',
+ 14          'Baughn',
+ 15          'Southers',
+ 16          'Mogie',
+ 17          'Callaghan',
+ 18          'York',
+ 19          'Feeley',
+ 20          'Gainseford',
+ 21          'Etuck',
+ 22          'Lepick',
+ 23          'Guilayn',
+ 24          'Ezzle',
+ 25          'De Carolis',
+ 26          'Orta',
+ 27          'Peery',
+ 28          'Ragbourn'
+ 29      );
+ 30      names T_NAME := T_NAME(
+ 31          'Leandra',
+ 32          'Wyatt',
+ 33          'Ancell',
+ 34          'Cozmo',
+ 35          'Justinian',
+ 36          'Dinnie',
+ 37          'Elianore',
+ 38          'Rivkah',
+ 39          'Goldi',
+ 40          'Wynn',
+ 41          'Morris',
+ 42          'Ezequiel',
+ 43          'Alvie',
+ 44          'Trenna',
+ 45          'Marleen',
+ 46          'Wakefield',
+ 47          'Isabella',
+ 48          'Manfred',
+ 49          'Travis',
+ 50          'Darci'
+ 51      );
  52  
  53  BEGIN
- 54  	 SELECT COUNT(*) INTO V_POM FROM OSOBA;
- 55  	     IF V_POM = 0 THEN
- 56  		 currID := 1;
- 57  	     ELSE
- 58  	      SELECT MAX(id) INTO currID FROM OSOBA;
- 59  	      currID := currID + 1;
- 60  	     END IF;
+ 54      SELECT COUNT(*) INTO V_POM FROM PERSON;
+ 55          IF V_POM = 0 THEN
+ 56              currID := 1;
+ 57          ELSE
+ 58           SELECT MAX(id) INTO currID FROM PERSON;
+ 59           currID := currID + 1;
+ 60          END IF;
  61  
- 62  	 DBMS_OUTPUT.PUT_LINE('Vkladani do tabulky "OSOBA" zacina od id #' || currID);
+ 62      DBMS_OUTPUT.PUT_LINE('Inserting into table "PERSON" starting at id #' || currID);
  63  
- 64  	 rowInserted := 0;
+ 64      rowInserted := 0;
  65  
- 66  	 FOR ind IN 1..rowCnt LOOP
- 67  	     rowRecord.id := currID;
- 68  	     currID := currID + 1;
- 69  	     rowRecord.jmeno :=  names(FLOOR(DBMS_RANDOM.value(1,20)));
- 70  	     rowRecord.prijmeni := surNames(FLOOR(DBMS_RANDOM.value(1,20)));
- 71  	     INSERT INTO OSOBA VALUES rowRecord;
- 72  	     rowInserted := rowInserted + sql%Rowcount;
- 73  	     COMMIT;
- 74  	 END LOOP;
+ 66      FOR ind IN 1..rowCnt LOOP
+ 67          rowRecord.id := currID;
+ 68          currID := currID + 1;
+ 69          rowRecord.first_name :=  names(FLOOR(DBMS_RANDOM.value(1,20)));
+ 70          rowRecord.last_name := surNames(FLOOR(DBMS_RANDOM.value(1,20)));
+ 71          INSERT INTO PERSON VALUES rowRecord;
+ 72          rowInserted := rowInserted + sql%Rowcount;
+ 73          COMMIT;
+ 74      END LOOP;
  75  
- 76  	 DBMS_OUTPUT.PUT_LINE('Do tabulky "OSOBA" vlozeno ' || rowInserted || ' radek');
+ 76      DBMS_OUTPUT.PUT_LINE('Inserted ' || rowInserted || ' rows into "PERSON"');
  77  
- 78  END fill_osoby;
+ 78  END fill_persons;
  79  /
 
-Procedure created.
+Procedure FILL_PERSONS compiled
 
-SQL> @./filling_rezervace.sql
-SQL> CREATE OR REPLACE PROCEDURE fill_rezervace(rowCnt INTEGER) AUTHID CURRENT_USER AS
-  2  	 currID INTEGER;
+SQL> @./filling_reservations.sql
+SQL> CREATE OR REPLACE PROCEDURE fill_reservations(rowCnt INTEGER) AUTHID CURRENT_USER AS
+  2      currID INTEGER;
   3  
-  4  	 osobaID INTEGER;
-  5  	 promitanimID INTEGER;
-  6  	 jeZaplacena INTEGER;
-  7  	 pocetOsob INTEGER;
-  8  	 currInserted INTEGER;
+  4      personID INTEGER;
+  5      screeningID INTEGER;
+  6      isPaid INTEGER;
+  7      numPeople INTEGER;
+  8      currInserted INTEGER;
   9  
- 10  	 TYPE T_NUMBERS IS TABLE OF INTEGER;
- 11  	 osoby T_NUMBERS;
- 12  	 promitanim T_NUMBERS;
+ 10      TYPE T_NUMBERS IS TABLE OF INTEGER;
+ 11      persons T_NUMBERS;
+ 12      screenings T_NUMBERS;
  13  
- 14  	 relCountRemain INTEGER;
- 15  	 rowInserted INTEGER;
- 16  	 coll INTEGER;
- 17  	 V_POM INTEGER;
+ 14      relCountRemain INTEGER;
+ 15      rowInserted INTEGER;
+ 16      coll INTEGER;
+ 17      V_POM INTEGER;
  18  
  19  BEGIN
  20  
  21  
- 22  	 rowInserted := 0;
- 23  	 currInserted := 0;
- 24  	 SELECT id BULK COLLECT INTO osoby FROM OSOBA;
- 25  	 SELECT id BULK COLLECT INTO promitanim FROM PROMITANI;
+ 22      rowInserted := 0;
+ 23      currInserted := 0;
+ 24      SELECT id BULK COLLECT INTO persons FROM PERSON;
+ 25      SELECT id BULK COLLECT INTO screenings FROM SCREENING;
  26  
  27  
- 28  	 SELECT COUNT(*) INTO V_POM FROM REZERVACE;
- 29  	     IF V_POM = 0 THEN
- 30  		 currID := 1;
- 31  	     ELSE
- 32  	      SELECT MAX(ID_REZERVACE) INTO currID FROM REZERVACE;
- 33  	      currID := currID + 1;
- 34  	     END IF;
+ 28      SELECT COUNT(*) INTO V_POM FROM RESERVATION;
+ 29          IF V_POM = 0 THEN
+ 30              currID := 1;
+ 31          ELSE
+ 32           SELECT MAX(reservation_id) INTO currID FROM RESERVATION;
+ 33           currID := currID + 1;
+ 34          END IF;
  35  
- 36  	 LOOP
+ 36      LOOP
  37  
- 38  	     osobaID := osoby(FLOOR(DBMS_RANDOM.value(1, osoby.COUNT)));
- 39  	     promitanimID := promitanim(FLOOR(DBMS_RANDOM.value(1, promitanim.COUNT)));
- 40  	     jeZaplacena := ROUND(DBMS_RANDOM.value(0, 1));
- 41  	     pocetOsob := FLOOR(DBMS_RANDOM.value(1, 10));
+ 38          personID := persons(FLOOR(DBMS_RANDOM.value(1, persons.COUNT)));
+ 39          screeningID := screenings(FLOOR(DBMS_RANDOM.value(1, screenings.COUNT)));
+ 40          isPaid := ROUND(DBMS_RANDOM.value(0, 1));
+ 41          numPeople := FLOOR(DBMS_RANDOM.value(1, 10));
  42  
- 43  	     SELECT COUNT(*) INTO coll FROM REZERVACE
- 44  	     WHERE ID_OSOBY = osobaID AND ID_PROMITANI = promitanimID;
+ 43          SELECT COUNT(*) INTO coll FROM RESERVATION
+ 44          WHERE person_id = personID AND screening_id = screeningID;
  45  
- 46  	     IF (coll = 0) THEN
- 47  		 INSERT INTO REZERVACE VALUES (currID,osobaID, promitanimID, pocetOsob,jeZaplacena);
- 48  		 currID := currID+1;
- 49  		 rowInserted := rowInserted + sql%Rowcount;
- 50  		 COMMIT;
- 51  		 currInserted:=currInserted+1;
- 52  	     END IF;
- 53  	     EXIT WHEN currInserted = rowCnt ;
+ 46          IF (coll = 0) THEN
+ 47              INSERT INTO RESERVATION VALUES (currID, personID, screeningID, numPeople, isPaid);
+ 48              currID := currID+1;
+ 49              rowInserted := rowInserted + sql%Rowcount;
+ 50              COMMIT;
+ 51              currInserted:=currInserted+1;
+ 52          END IF;
+ 53          EXIT WHEN currInserted = rowCnt ;
  54  
- 55  	 END LOOP;
+ 55      END LOOP;
  56  
  57  
- 58  	 DBMS_OUTPUT.PUT_LINE('Do tabulky "REZERVACE" vlozeno ' || rowInserted || ' radek');
+ 58      DBMS_OUTPUT.PUT_LINE('Inserted ' || rowInserted || ' rows into "RESERVATION"');
  59  
- 60  END fill_rezervace;
+ 60  END fill_reservations;
  61  /
 
-Procedure created.
+Procedure FILL_RESERVATIONS compiled
 
-SQL> -- Stav před plněním, vše na 0
-SQL> select count(*) from OSOBA;
+SQL> -- state before population, should be 0
+SQL> select count(*) from PERSON;
 
-  COUNT(*)                                                                      
-----------                                                                      
-         0                                                                      
+  COUNT(*)
+----------
+         0
 
 SQL> 
-SQL> select count(*) from PROMITANI;
+SQL> select count(*) from SCREENING;
 
-  COUNT(*)                                                                      
-----------                                                                      
-         0                                                                      
+  COUNT(*)
+----------
+         0
 
 SQL> begin
   2  
-  3  	 fill_promitani(20);
-  4  	 fill_osoby(20);
-  5  	 FILL_REZERVACE(10);
+  3      fill_screenings(20);
+  4      fill_persons(20);
+  5      fill_reservations(10);
   6  
   7  end;
   8  /
-Vkladani do tabulky "PROMITANI" zacina od id #1                                 
-Do tabulky "PROMITANI" vlozeno 20 radek                                         
-Vkladani do tabulky "OSOBA" zacina od id #1                                     
-Do tabulky "OSOBA" vlozeno 20 radek                                             
-Do tabulky "REZERVACE" vlozeno 10 radek                                         
+Inserting into table "SCREENING" starting at id #1
+Inserted 20 rows into "SCREENING"
+Inserting into table "PERSON" starting at id #1
+Inserted 20 rows into "PERSON"
+Inserted 10 rows into "RESERVATION"
+
 
 PL/SQL procedure successfully completed.
 
-SQL> -- Nových 20 záznamů
-SQL> select count(*) from OSOBA;
+SQL> -- 20 new rows
+SQL> select count(*) from PERSON;
 
-  COUNT(*)                                                                      
-----------                                                                      
-        20                                                                      
+  COUNT(*)
+----------
+        20
 
-SQL> -- Nových 20 záznamů
-SQL> select count(*) from PROMITANI;
+SQL> -- 20 new rows
+SQL> select count(*) from SCREENING;
 
-  COUNT(*)                                                                      
-----------                                                                      
-        20                                                                      
+  COUNT(*)
+----------
+        20
 
-SQL> -- Nových 10 záznamů
-SQL> select count(*) from REZERVACE;
+SQL> -- 10 new rows
+SQL> select count(*) from RESERVATION;
 
-  COUNT(*)                                                                      
-----------                                                                      
-        10                                                                      
+  COUNT(*)
+----------
+        10
 
 SQL> spool off

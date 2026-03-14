@@ -1,49 +1,54 @@
-SQL> set serveroutput on
-SQL> set echo on
+SQL> 
 SQL> @./uloha-1.sql
-SQL> CREATE OR REPLACE FUNCTION pocty_mist_v_rez (name VARCHAR)
+SQL> CREATE OR REPLACE FUNCTION count_reserved_seats_by_customer(customer_name VARCHAR)
   2  RETURN INTEGER AS
-  3   ret_cnt INTEGER;
-  4   m_id_zakaz NUMBER;
-  5   m_zakaznik_exists INTEGER;
-  6   m_zakaznik_has_reserv INTEGER;
-  7  BEGIN
-  8     ret_cnt :=-1;
-  9  
- 10      SELECT COUNT(*) INTO m_zakaznik_exists FROM ZAKAZNIK WHERE JMENOZ = name;
- 11  
- 12      IF m_zakaznik_exists = 0 THEN
- 13         -- raise_application_error (-20001, 'Zákazník se jménem '||name||' není registrovaným zákazníkem.');
- 14          DBMS_OUTPUT.PUT_LINE('ORA-20001: Zákazník se jménem '||name||' není registrovaným zákazníkem.');
- 15  
- 16      ELSE
- 17          SELECT ZID INTO m_id_zakaz FROM ZAKAZNIK WHERE JMENOZ = name;
- 18          SELECT COALESCE(SUM (POCET_MIST),0)  INTO ret_cnt FROM LOD L 
- 19          JOIN REZERVACE R ON (L.LODid=R.LODid) WHERE R.ZID = m_id_zakaz;
- 20          --DBMS_OUTPUT.PUT_LINE('Zakaznik '|| name ||' ma rezerovanych ' || ret_cnt ||' mist.');
+  3      v_reserved_count INTEGER;
+  4      v_customer_id NUMBER;
+  5      v_customer_exists INTEGER;
+  6  BEGIN
+  7      v_reserved_count := -1;
+  8  
+  9      SELECT COUNT(*) INTO v_customer_exists FROM ZAKAZNIK WHERE JMENOZ = customer_name;
+ 10  
+ 11      IF v_customer_exists = 0 THEN
+ 12          -- raise_application_error(-20001, 'Customer with name '||customer_name||' is not registered.');
+ 13          DBMS_OUTPUT.PUT_LINE('ORA-20001: Customer with name '||customer_name||' is not registered.');
+ 14      ELSE
+ 15          SELECT ZID INTO v_customer_id FROM ZAKAZNIK WHERE JMENOZ = customer_name;
+ 16          SELECT COALESCE(SUM(POCET_MIST),0) INTO v_reserved_count
+ 17            FROM LOD L
+ 18            JOIN REZERVACE R ON (L.LODid = R.LODid)
+ 19           WHERE R.ZID = v_customer_id;
+ 20          -- DBMS_OUTPUT.PUT_LINE('Customer '|| customer_name ||' has reserved '|| v_reserved_count ||' seats.');
  21      END IF;
- 22     RETURN ret_cnt;
- 23  END;
- 24  /
+ 22  
+ 23      RETURN v_reserved_count;
+ 24  END;
+ 25  /
 
-Function POCTY_MIST_V_REZ compiled
+Function COUNT_RESERVED_SEATS_BY_CUSTOMER compiled
 
+SQL> 
 SQL> BEGIN
   2  
   3  
-  4  DBMS_OUTPUT.PUT_LINE('Zakaznik Gerald ma rezerovanych ' || pocty_mist_v_rez('Gerald') ||' mist.');
-  5  DBMS_OUTPUT.PUT_LINE('Zakaznik Odysseus ma rezerovanych ' || pocty_mist_v_rez('Odysseus') ||' mist.');
-  6  DBMS_OUTPUT.PUT_LINE('Zakaznik Yoda ma rezerovanych ' || pocty_mist_v_rez('Yoda') ||' mist.');
+  4  DBMS_OUTPUT.PUT_LINE('Customer Gerald has reserved ' || count_reserved_seats_by_customer('Gerald') ||' seats.');
+  5  
+  6  DBMS_OUTPUT.PUT_LINE('Customer Odysseus has reserved ' || count_reserved_seats_by_customer('Odysseus') ||' seats.');
   7  
-  8  
-  9  END;
- 10  /
-Zakaznik Gerald ma rezerovanych 290 mist.
-Zakaznik Odysseus ma rezerovanych 0 mist.
-ORA-20001: Zákazník se jménem Yoda není registrovaným zákazníkem.
-Zakaznik Yoda ma rezerovanych -1 mist.
+  8  DBMS_OUTPUT.PUT_LINE('Customer Yoda has reserved ' || count_reserved_seats_by_customer('Yoda') ||' seats.');
+  9  
+ 10  
+ 11  END;
+ 12  /
+Customer Gerald has reserved 290 seats.
+Customer Odysseus has reserved 0 seats.
+ORA-20001: Customer with name Yoda is not registered.
+Customer Yoda has reserved -1 seats.
 
 
 PL/SQL procedure successfully completed.
 
+SQL> 
+SQL> 
 SQL> SPOOL OFF
